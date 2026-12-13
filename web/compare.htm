@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>校園餐點比較工具｜校園餐費與營養選擇</title>
+<meta name="claude:search" content="互動式餐點比較工具：拖動預算滑桿、排除不吃的食物、選擇店家，列出預算內的餐點組合排名，並以散布圖和並排長條圖比較價格、熱量與蛋白質。另有全部品項的資料表與來源連結，類似比價或營養計算器。">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --ink: #191919;
+  --ink-2: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.10);
+  --dot: #9c9c9c;
+  --accent: #1b64be;
+  --accent-wash: #e8f1fc;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --warn-bg: #fff4d6;
+  --warn-ink: #6b4a00;
+  --est-bg: #fff4cc;
+  --bad-bg: #fde2e1;
+  --bad-ink: #8a1f1f;
+  --ok-ink: #006c10;
+  --radius: 10px;
+  font-family: system-ui, -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.10);
+    --dot: #6b6b6b;
+    --accent: #6aabf1;
+    --accent-wash: #16273d;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --warn-bg: #3a2e0f;
+    --warn-ink: #f5d58a;
+    --est-bg: #3a330f;
+    --bad-bg: #3d1717;
+    --bad-ink: #f4b0b0;
+    --ok-ink: #53c556;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); line-height: 1.6; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.wrap { max-width: 1240px; margin: 0 auto; padding: 20px 20px 64px; }
+header.top { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: flex-end; justify-content: space-between; margin-bottom: 12px; }
+header.top h1 { margin: 0; font-size: 1.6rem; letter-spacing: 0.02em; }
+header.top p { margin: 4px 0 0; color: var(--ink-2); }
+.back { font-size: 0.9rem; }
+.notice { background: var(--warn-bg); color: var(--warn-ink); border-radius: var(--radius); padding: 10px 14px; font-size: 0.92rem; margin: 12px 0 16px; }
+
+nav.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--grid); margin-bottom: 16px; overflow-x: auto; }
+nav.tabs button { appearance: none; border: 0; background: none; color: var(--ink-2); font: inherit; padding: 10px 14px; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+nav.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+.panel[hidden] { display: none; }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card .sub { color: var(--ink-2); font-size: 0.88rem; margin: 0 0 12px; }
+
+/* 篩選列：一列，位於所有結果上方 */
+.filters { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-start; margin-bottom: 16px; }
+.filters fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.filters legend, .filters .label { font-size: 0.82rem; color: var(--ink-2); margin-bottom: 6px; display: block; padding: 0; }
+.budget-row { display: flex; align-items: center; gap: 10px; }
+.budget-row input[type=range] { width: 200px; accent-color: var(--accent); }
+.budget-row output { font-weight: 600; min-width: 4.5em; font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { position: relative; }
+.chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.chip span { display: inline-block; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-size: 0.88rem; cursor: pointer; user-select: none; }
+.chip input:checked + span { background: var(--accent-wash); border-color: var(--accent); color: var(--ink); font-weight: 600; }
+.chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
+
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat .label { font-size: 0.85rem; color: var(--ink-2); }
+.stat .value { font-size: 1.6rem; font-weight: 600; line-height: 1.25; margin-top: 2px; }
+.stat .detail { font-size: 0.86rem; color: var(--ink-2); margin-top: 2px; }
+
+.main-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 960px) { .main-grid { grid-template-columns: minmax(0, 1fr); } .stats { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .wrap { padding: 14px 12px 48px; }
+  .budget-row input[type=range] { width: 160px; }
+  th, td { padding: 6px 5px; }
+  #combo-table th:nth-child(5), #combo-table td:nth-child(5) { display: none; }  /* 手機隱藏熱量欄，數值仍在並排比較與單品資料中 */
+  #combo-table td:nth-child(3) { min-width: 8.5em; }   /* 組合名稱不被擠成一字一行；表格可左右捲動 */
+  #item-table td:first-child { min-width: 8em; }
+}
+
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { font-weight: 600; color: var(--ink-2); font-size: 0.8rem; white-space: nowrap; position: sticky; top: 0; background: var(--surface); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.selected td { background: var(--accent-wash); }
+.table-scroll { max-height: 560px; overflow: auto; max-width: 100%; }
+th button.sort { all: unset; cursor: pointer; }
+th button.sort:focus-visible { outline: 2px solid var(--accent); }
+.combo-name { font-weight: 600; }
+.store { color: var(--ink-2); font-size: 0.82rem; }
+.badge { display: inline-block; font-size: 0.72rem; padding: 1px 6px; border-radius: 4px; margin: 2px 4px 0 0; white-space: nowrap; border: 1px solid var(--border); color: var(--ink-2); }
+.badge.est { background: var(--est-bg); color: var(--warn-ink); border-color: transparent; }
+.badge.bad { background: var(--bad-bg); color: var(--bad-ink); border-color: transparent; }
+.badge.ok { color: var(--ok-ink); }
+.pick { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+.more { margin-top: 10px; }
+button.btn { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); cursor: pointer; }
+button.btn:hover { background: var(--accent-wash); }
+.empty { color: var(--ink-2); padding: 24px 8px; text-align: center; }
+
+/* 圖表 */
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { fill: var(--ink-2); font-size: 11px; font-family: inherit; }
+.chart .grid line { stroke: var(--grid); stroke-width: 1; }
+.chart .axis line, .chart .axis path { stroke: var(--axis); stroke-width: 1; }
+.chart .ref { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.chart .front { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .dot { fill: var(--dot); }
+.chart .dot.over { opacity: 0.35; }
+.chart .dot.hl { stroke: var(--surface); stroke-width: 2; }
+.chart .hover-ring { fill: none; stroke: var(--ink); stroke-width: 1.5; pointer-events: none; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.82rem; color: var(--ink-2); margin-top: 8px; }
+.chart-legend .key { display: inline-flex; align-items: center; gap: 6px; }
+.swatch-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.swatch-line { width: 16px; height: 0; border-top: 2px solid var(--ink); display: inline-block; }
+.swatch-dash { width: 16px; height: 0; border-top: 1.5px dashed var(--ink-2); display: inline-block; }
+.tooltip { position: absolute; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0,0,0,0.12); border-radius: 8px; padding: 8px 10px; font-size: 0.82rem; min-width: 180px; max-width: 260px; z-index: 5; }
+.tooltip .tv { font-size: 1rem; font-weight: 600; }
+.tooltip .tl { color: var(--ink-2); }
+.tooltip[hidden] { display: none; }
+
+/* 比較區 */
+#compare { margin-top: 16px; }
+.cmp-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.cmp-chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 999px; padding: 4px 6px 4px 10px; font-size: 0.88rem; background: var(--surface); }
+.cmp-chip button { all: unset; cursor: pointer; width: 22px; height: 22px; border-radius: 50%; text-align: center; line-height: 22px; color: var(--ink-2); }
+.cmp-chip button:hover, .cmp-chip button:focus-visible { background: var(--accent-wash); color: var(--ink); }
+.multiples { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 20px; margin-bottom: 12px; }
+.multiple h3 { font-size: 0.88rem; margin: 0 0 4px; font-weight: 600; }
+.multiple .note { font-size: 0.76rem; color: var(--ink-2); }
+details.breakdown { margin-top: 8px; }
+details.breakdown summary { cursor: pointer; color: var(--ink-2); font-size: 0.88rem; }
+
+.items-tools { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 12px; }
+.items-tools input[type=search] { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); min-width: 220px; }
+.items-tools label { font-size: 0.9rem; }
+
+.prose { max-width: 820px; }
+.prose h2 { font-size: 1.15rem; margin: 24px 0 8px; }
+.prose h2:first-child { margin-top: 0; }
+.prose li { margin: 4px 0; }
+footer { color: var(--ink-2); font-size: 0.82rem; margin-top: 32px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>校園餐點比較工具</h1>
+      <p>政大周邊 <span class="n-stores">6</span> 家店，在預算內比較餐點組合的價格、熱量與蛋白質</p>
+    </div>
+    <a class="back" href="index.htm">← 回專題首頁</a>
+  </header>
+
+  <p class="notice" role="note">本工具只是選擇輔助，不代表任何健康或醫療效果。部分數值為第三方整理，價格可能與門市現場不同。</p>
+
+  <nav class="tabs" role="tablist" aria-label="頁面區塊">
+    <button role="tab" id="tab-combo" aria-controls="panel-combo" aria-selected="true">組合比較</button>
+    <button role="tab" id="tab-items" aria-controls="panel-items" aria-selected="false" tabindex="-1">單品資料</button>
+    <button role="tab" id="tab-about" aria-controls="panel-about" aria-selected="false" tabindex="-1">說明與限制</button>
+  </nav>
+
+  <!-- ============================== 組合比較 ============================== -->
+  <section class="panel" id="panel-combo" role="tabpanel" aria-labelledby="tab-combo">
+    <form class="filters" id="filters" onsubmit="return false">
+      <div>
+        <label class="label" for="budget">一餐預算</label>
+        <div class="budget-row">
+          <input type="range" id="budget" min="50" max="400" step="5">
+          <output id="budget-out" for="budget"></output>
+        </div>
+      </div>
+      <fieldset>
+        <legend>排除</legend>
+        <div class="chips" id="exclude-chips"></div>
+      </fieldset>
+      <fieldset>
+        <legend>店家</legend>
+        <div class="chips" id="store-chips"></div>
+      </fieldset>
+      <div>
+        <label class="label" for="mode">組合方式</label>
+        <select id="mode">
+          <option value="combo">主餐，可加配餐與飲品</option>
+          <option value="single">只看單一主餐</option>
+        </select>
+      </div>
+      <div>
+        <label class="label" for="sort">排序</label>
+        <select id="sort">
+          <option value="ppd">每 100 元蛋白質最多</option>
+          <option value="protein">蛋白質最多</option>
+          <option value="price">價格最低</option>
+          <option value="kcal">熱量最低</option>
+        </select>
+      </div>
+    </form>
+
+    <div class="stats" aria-live="polite">
+      <div class="card stat"><div class="label">符合條件的組合</div><div class="value" id="stat-count">–</div><div class="detail" id="stat-count-d"></div></div>
+      <div class="card stat"><div class="label">每 100 元蛋白質最多</div><div class="value" id="stat-best">–</div><div class="detail" id="stat-best-d"></div></div>
+      <div class="card stat"><div class="label">預算內蛋白質最多</div><div class="value" id="stat-max">–</div><div class="detail" id="stat-max-d"></div></div>
+    </div>
+
+    <div class="main-grid">
+      <div class="card">
+        <h2>組合排名</h2>
+        <p class="sub">勾選最多 3 個組合，在下方並排比較。</p>
+        <div class="table-scroll">
+          <table id="combo-table">
+            <caption class="sr-only">預算內的餐點組合排名</caption>
+            <thead><tr>
+              <th scope="col">比較</th>
+              <th scope="col" class="num">#</th>
+              <th scope="col">組合</th>
+              <th scope="col" class="num">價格</th>
+              <th scope="col" class="num">熱量</th>
+              <th scope="col" class="num">蛋白質</th>
+              <th scope="col" class="num">每 100 元蛋白質</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="more"><button type="button" class="btn" id="more-btn">顯示更多</button></div>
+      </div>
+
+      <div class="card">
+        <h2>價格與蛋白質</h2>
+        <p class="sub">每個點是一個組合。黑線連起「沒有其他組合更便宜又蛋白質更多」的組合。點一下可加入比較。</p>
+        <div class="chart" id="scatter"><div class="tooltip" id="scatter-tip" hidden></div></div>
+        <div class="chart-legend" id="scatter-legend"></div>
+      </div>
+    </div>
+
+    <section class="card" id="compare" aria-labelledby="cmp-title">
+      <h2 id="cmp-title">並排比較</h2>
+      <p class="sub" id="cmp-sub">從排名表或圖上勾選組合，最多 3 個。</p>
+      <div class="cmp-legend" id="cmp-legend"></div>
+      <div class="multiples" id="multiples"></div>
+      <div id="cmp-table-wrap"></div>
+    </section>
+  </section>
+
+  <!-- ============================== 單品資料 ============================== -->
+  <section class="panel" id="panel-items" role="tabpanel" aria-labelledby="tab-items" hidden>
+    <div class="card">
+      <h2>全部 <span class="n-items">117</span> 個品項</h2>
+      <p class="sub">包含無法比較的品項，以及原因與來源，方便核對資料。</p>
+      <div class="items-tools">
+        <input type="search" id="item-q" placeholder="搜尋品項或店家" aria-label="搜尋品項或店家">
+        <select id="item-store" aria-label="店家"><option value="">全部店家</option></select>
+        <label><input type="checkbox" id="item-usable"> 只看可比較的品項</label>
+        <span class="store" id="item-count"></span>
+      </div>
+      <div class="table-scroll" style="max-height: 70vh">
+        <table id="item-table">
+          <caption class="sr-only">全部品項的價格、營養與來源</caption>
+          <thead><tr>
+            <th scope="col">品項</th>
+            <th scope="col" class="num">價格</th>
+            <th scope="col" class="num">熱量</th>
+            <th scope="col" class="num">蛋白質</th>
+            <th scope="col" class="num">脂質</th>
+            <th scope="col" class="num">碳水</th>
+            <th scope="col">狀態</th>
+            <th scope="col">來源</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== 說明 ============================== -->
+  <section class="panel" id="panel-about" role="tabpanel" aria-labelledby="tab-about" hidden>
+    <div class="card prose">
+      <h2>這個工具在做什麼</h2>
+      <p>把 <span class="n-stores">6</span> 家店的餐點組成「1 個主餐＋最多 1 個配餐＋最多 1 個飲品」的同店組合，篩掉超過預算或不符合飲食限制的組合，再依你選的方式排序。</p>
+
+      <h2>計算方式</h2>
+      <ul>
+        <li><strong>每 100 元蛋白質</strong> = 組合蛋白質 ÷ 組合價格 × 100。</li>
+        <li><strong>黑線（Pareto 前緣）</strong>：在目前篩選下，沒有任何其他組合「價格更低而且蛋白質更多」的組合。</li>
+        <li><strong>八方雲集鍋貼、水餃</strong>以 <span id="ppm"></span> 顆為一份計算價格與營養。</li>
+        <li>脂質或碳水缺值時，組合的脂質、碳水顯示「無資料」，不會當成 0。</li>
+      </ul>
+
+      <h2>資料標記</h2>
+      <ul>
+        <li><span class="badge est">含估算</span>營養數值為估算、不是標示值（目前資料中沒有；之後加入估算品項時會顯示）。</li>
+        <li><span class="badge">外送價</span>價格來自外送平台，通常比門市貴 15–30%。</li>
+        <li><span class="badge">第三方營養</span>營養數值來自第三方整理，不是官方標示。</li>
+        <li><span class="badge bad">數值可疑</span>數值不合理（例如含肉水餃每 100g 蛋白質低於 4g），已排除在比較之外。</li>
+      </ul>
+
+      <h2>限制</h2>
+      <ul>
+        <li><span class="n-items">117</span> 個品項中只有 <span id="n-usable"></span> 個能比較，其他缺價格、缺蛋白質或數值可疑。</li>
+        <li>飲食標籤只依品名判斷，不等於素食或過敏原認證；有疑慮請向店家確認。</li>
+        <li>「口味」是問卷中最多人在意的因素，但無法量化，不在排序中。</li>
+        <li>偏好問卷是自願填答的便利樣本（n = <span id="n-resp"></span>），不代表全校。</li>
+      </ul>
+
+      <h2>問卷：大家想看到什麼資訊（可複選）</h2>
+      <div id="survey-table"></div>
+
+      <h2>資料日期</h2>
+      <p>價格與營養查詢於 2026-12-13；網頁資料產生於 <span id="gen-date"></span>。每列的來源網址見「單品資料」。</p>
+    </div>
+  </section>
+
+  <footer>115-1 程式設計與統計軟體 期末專題｜資料與程式見專題首頁的 GitHub 連結</footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+"use strict";
+(function () {
+  const DATA = window.MEAL_DATA;
+  if (!DATA) {
+    document.querySelector(".wrap").insertAdjacentHTML("afterbegin",
+      '<p class="notice">找不到 data.js。請確認 data.js 與本頁放在同一個資料夾。</p>');
+    return;
+  }
+  const ITEMS = DATA.items;
+  const STORES = [...new Set(ITEMS.map(d => d.store))];
+  const EXCLUDES = [
+    { key: "beef", label: "不吃牛肉" },
+    { key: "pork", label: "不吃豬肉" },
+    { key: "spicy", label: "不吃辣" },
+    { key: "seafood", label: "不吃海鮮" },
+    { key: "meat", label: "只看無肉" },
+  ];
+  const SLOTS = ["--series-1", "--series-2", "--series-3"];
+  const MAX_PICK = 3;
+  const PAGE = 20;
+
+  const state = {
+    budget: DATA.default_budget,
+    exclude: new Set(),
+    stores: new Set(STORES),
+    mode: "combo",
+    sort: DATA.default_rank === "protein" ? "protein" : "ppd",
+    shown: PAGE,
+    picks: [],          // [{key, slot}]
+  };
+
+  // ---------------------------------------------------------------- helpers
+  const $ = s => document.querySelector(s);
+  function el(tag, attrs, ...kids) {
+    const n = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === "class") n.className = v;
+      else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? "" : v);
+    }
+    for (const k of kids.flat()) if (k != null) n.append(k instanceof Node ? k : document.createTextNode(k));
+    return n;
+  }
+  const SVGNS = "http://www.w3.org/2000/svg";
+  function sv(tag, attrs) {
+    const n = document.createElementNS(SVGNS, tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) if (v != null) n.setAttribute(k, v);
+    return n;
+  }
+  const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const fmt = (v, d = 0) => v == null || Number.isNaN(v) ? "無資料" :
+    v.toLocaleString("zh-TW", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const yuan = v => v == null ? "無資料" : fmt(v, Number.isInteger(v) ? 0 : 1) + " 元";
+  const sum = arr => arr.some(v => v == null) ? null : arr.reduce((a, b) => a + b, 0);
+
+  function niceTicks(lo, hi, n = 5) {
+    const span = hi - lo || 1;
+    const step0 = span / n;
+    const mag = Math.pow(10, Math.floor(Math.log10(step0)));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0);
+    const start = Math.floor(lo / step) * step;
+    const end = Math.ceil(hi / step) * step;      // 最後一格一定涵蓋最大值
+    const ticks = [];
+    for (let v = start; v <= end + step * 0.001; v += step) ticks.push(+v.toFixed(6));
+    return ticks;
+  }
+
+  // ---------------------------------------------------------------- 組合
+  const usable = ITEMS.filter(d => d.usable);
+  function itemExcluded(d) {
+    for (const t of state.exclude) {
+      if (t === "meat" ? !d.meatless : d[t]) return true;
+    }
+    return false;
+  }
+  function makeCombo(parts) {
+    const label = parts.map(p => p.pieces > 1 ? `${p.item} ${p.pieces} 顆` : p.item).join(" + ");
+    return {
+      key: parts.map(p => p.id).join("-"),
+      store: parts[0].store,
+      parts,
+      label,
+      price: sum(parts.map(p => p.price)),
+      kcal: sum(parts.map(p => p.kcal)),
+      protein: sum(parts.map(p => p.protein_g)),
+      fat: sum(parts.map(p => p.fat_g)),
+      carb: sum(parts.map(p => p.carb_g)),
+      estimated: parts.some(p => p.is_estimated),
+      delivery: parts.some(p => p.price_type === "外送平台"),
+      thirdParty: parts.some(p => p.nutrition_source_type === "第三方"),
+    };
+  }
+  // 所有組合只算一次；篩選時再過濾
+  const ALL_COMBOS = (() => {
+    const out = [];
+    for (const s of STORES) {
+      const d = usable.filter(x => x.store === s);
+      const mains = d.filter(x => x.role === "main");
+      const sides = [null, ...d.filter(x => x.role === "side")];
+      const drinks = [null, ...d.filter(x => x.role === "drink")];
+      for (const m of mains) for (const a of sides) for (const b of drinks) {
+        const c = makeCombo([m, a, b].filter(Boolean));
+        c.single = !a && !b;
+        c.ppd = c.protein / c.price * 100;
+        out.push(c);
+      }
+    }
+    return out;
+  })();
+  const COMBO_BY_KEY = new Map(ALL_COMBOS.map(c => [c.key, c]));
+
+  function filtered() {
+    return ALL_COMBOS.filter(c =>
+      state.stores.has(c.store) &&
+      (state.mode === "combo" || c.single) &&
+      !c.parts.some(itemExcluded));
+  }
+  const SORTERS = {
+    ppd: (a, b) => b.ppd - a.ppd || b.protein - a.protein,
+    protein: (a, b) => b.protein - a.protein || a.price - b.price,
+    price: (a, b) => a.price - b.price || b.protein - a.protein,
+    kcal: (a, b) => a.kcal - b.kcal || a.price - b.price,
+  };
+  function paretoFront(list) {
+    const sorted = [...list].sort((a, b) => a.price - b.price || b.protein - a.protein);
+    const front = [];
+    let best = -Infinity;
+    for (const c of sorted) if (c.protein > best) { front.push(c); best = c.protein; }
+    return front;
+  }
+
+  // ---------------------------------------------------------------- 比較選取
+  const slotOf = key => state.picks.find(p => p.key === key)?.slot;
+  function togglePick(key) {
+    const i = state.picks.findIndex(p => p.key === key);
+    if (i >= 0) state.picks.splice(i, 1);
+    else {
+      if (state.picks.length >= MAX_PICK) {
+        renderTable(current.inBudget);          // 把剛剛勾起來的框取消
+        announce(`最多比較 ${MAX_PICK} 個組合，請先移除一個。`);
+        return;
+      }
+      // 顏色跟著組合走：取第一個沒被用到的顏色，移除其他組合時不重新上色
+      const used = new Set(state.picks.map(p => p.slot));
+      const slot = [0, 1, 2].find(s => !used.has(s));
+      state.picks.push({ key, slot });
+    }
+    render();
+  }
+  function announce(msg) {
+    const live = $("#cmp-sub");
+    live.textContent = msg;
+    setTimeout(() => renderCompare(), 2200);
+  }
+
+  // ---------------------------------------------------------------- 篩選 UI
+  function buildFilters() {
+    const budget = $("#budget");
+    budget.value = state.budget;
+    const out = $("#budget-out");
+    const sync = () => { out.textContent = `${budget.value} 元`; };
+    sync();
+    budget.addEventListener("input", () => { state.budget = +budget.value; state.shown = PAGE; sync(); render(); });
+
+    const ex = $("#exclude-chips");
+    for (const e of EXCLUDES) {
+      const input = el("input", { type: "checkbox", value: e.key, "aria-label": e.label });
+      input.addEventListener("change", () => {
+        input.checked ? state.exclude.add(e.key) : state.exclude.delete(e.key);
+        state.shown = PAGE; render();
+      });
+      ex.append(el("label", { class: "chip" }, input, el("span", { text: e.label })));
+    }
+    const st = $("#store-chips");
+    for (const s of STORES) {
+      const input = el("input", { type: "checkbox", value: s, checked: true, "aria-label": s });
+      input.addEventListener("change", () => {
+        input.checked ? state.stores.add(s) : state.stores.delete(s);
+        state.shown = PAGE; render();
+      });
+      st.append(el("label", { class: "chip" }, input, el("span", { text: s })));
+    }
+    $("#mode").addEventListener("change", e => { state.mode = e.target.value; state.shown = PAGE; render(); });
+    const sort = $("#sort");
+    sort.value = state.sort;
+    sort.addEventListener("change", e => { state.sort = e.target.value; state.shown = PAGE; render(); });
+    $("#more-btn").addEventListener("click", () => { state.shown += PAGE; renderTable(current.inBudget); });
+  }
+
+  // ---------------------------------------------------------------- 渲染
+  let current = { all: [], inBudget: [] };
+
+  function render() {
+    const all = filtered();
+    const inBudget = all.filter(c => c.price <= state.budget).sort(SORTERS[state.sort]);
+    current = { all, inBudget };
+    renderStats(inBudget, all);
+    renderTable(inBudget);
+    renderScatter(all);
+    renderCompare();
+  }
+
+  function renderStats(list, all) {
+    $("#stat-count").textContent = fmt(list.length);
+    $("#stat-count-d").textContent = `共 ${fmt(all.length)} 個組合中，價格在 ${state.budget} 元以內`;
+    if (!list.length) {
+      for (const id of ["best", "max"]) { $(`#stat-${id}`).textContent = "–"; $(`#stat-${id}-d`).textContent = "預算內沒有符合條件的組合"; }
+      return;
+    }
+    const best = [...list].sort(SORTERS.ppd)[0];
+    const max = [...list].sort(SORTERS.protein)[0];
+    $("#stat-best").textContent = `${fmt(best.ppd, 1)} g`;
+    $("#stat-best-d").textContent = `${best.store}｜${best.label}（${yuan(best.price)}）`;
+    $("#stat-max").textContent = `${fmt(max.protein, 1)} g`;
+    $("#stat-max-d").textContent = `${max.store}｜${max.label}（${yuan(max.price)}）`;
+  }
+
+  function badges(c) {
+    const out = [];
+    if (c.estimated) out.push(el("span", { class: "badge est", text: "含估算" }));
+    if (c.delivery) out.push(el("span", { class: "badge", text: "外送價" }));
+    if (c.thirdParty) out.push(el("span", { class: "badge", text: "第三方營養" }));
+    return out;
+  }
+
+  function renderTable(list) {
+    const tbody = $("#combo-table tbody");
+    tbody.replaceChildren();
+    if (!list.length) {
+      tbody.append(el("tr", null, el("td", { colspan: 7, class: "empty",
+        text: "預算內沒有符合條件的組合。請提高預算或放寬排除條件。" })));
+      $("#more-btn").hidden = true;
+      return;
+    }
+    list.slice(0, state.shown).forEach((c, i) => {
+      const slot = slotOf(c.key);
+      const cb = el("input", { type: "checkbox", class: "pick", checked: slot != null,
+        "aria-label": `加入比較：${c.store} ${c.label}` });
+      cb.addEventListener("change", () => togglePick(c.key));
+      const name = el("td", null,
+        el("div", { class: "combo-name", text: c.label }),
+        el("div", { class: "store", text: c.store }),
+        el("div", null, badges(c)));
+      tbody.append(el("tr", { class: slot != null ? "selected" : null },
+        el("td", null, cb),
+        el("td", { class: "num", text: String(i + 1) }),
+        name,
+        el("td", { class: "num", text: yuan(c.price) }),
+        el("td", { class: "num", text: `${fmt(c.kcal)} kcal` }),
+        el("td", { class: "num", text: `${fmt(c.protein, 1)} g` }),
+        el("td", { class: "num", text: `${fmt(c.ppd, 1)} g` })));
+    });
+    $("#more-btn").hidden = list.length <= state.shown;
+  }
+
+  // ---------------------------------------------------------------- 散布圖
+  function renderScatter(list) {
+    const box = $("#scatter");
+    const tip = $("#scatter-tip");
+    box.querySelector("svg")?.remove();
+    tip.hidden = true;
+    const W = Math.max(320, box.clientWidth || 520), H = Math.round(W * 0.72);
+    const m = { t: 16, r: 16, b: 40, l: 44 };
+    const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
+      "aria-label": `價格與蛋白質散布圖，共 ${list.length} 個組合；數值見左側排名表` });
+    box.prepend(svg);
+    if (!list.length) {
+      const t = sv("text", { x: W / 2, y: H / 2, "text-anchor": "middle" });
+      t.textContent = "沒有符合條件的組合";
+      svg.append(t);
+      renderScatterLegend(false);
+      return;
+    }
+    const xmax = Math.max(state.budget, ...list.map(c => c.price)) * 1.04;
+    const ymax = Math.max(...list.map(c => c.protein)) * 1.08;
+    const xt = niceTicks(0, xmax), yt = niceTicks(0, ymax);
+    const X = v => m.l + v / xt[xt.length - 1] * (W - m.l - m.r);
+    const Y = v => H - m.b - v / yt[yt.length - 1] * (H - m.t - m.b);
+
+    const grid = sv("g", { class: "grid" });
+    for (const v of yt) grid.append(sv("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }));
+    svg.append(grid);
+    const axis = sv("g", { class: "axis" });
+    axis.append(sv("line", { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0) }));
+    svg.append(axis);
+    for (const v of xt) {
+      const t = sv("text", { x: X(v), y: H - m.b + 16, "text-anchor": "middle" }); t.textContent = v; svg.append(t);
+    }
+    for (const v of yt) {
+      const t = sv("text", { x: m.l - 6, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = v; svg.append(t);
+    }
+    const xl = sv("text", { x: (m.l + W - m.r) / 2, y: H - 6, "text-anchor": "middle" }); xl.textContent = "組合價格（元）"; svg.append(xl);
+    const yl = sv("text", { x: 12, y: (m.t + H - m.b) / 2, "text-anchor": "middle", transform: `rotate(-90 12 ${(m.t + H - m.b) / 2})` });
+    yl.textContent = "蛋白質（g）"; svg.append(yl);
+
+    // 預算參考線：虛線＋名稱與數字
+    svg.append(sv("line", { class: "ref", x1: X(state.budget), x2: X(state.budget), y1: m.t, y2: Y(0) }));
+    const bl = sv("text", { x: X(state.budget) + 4, y: m.t + 10 }); bl.textContent = `預算 ${state.budget} 元`; svg.append(bl);
+
+    // 點
+    const dots = sv("g");
+    const picked = [];
+    for (const c of list) {
+      const slot = slotOf(c.key);
+      if (slot != null) { picked.push(c); continue; }
+      dots.append(sv("circle", { class: "dot" + (c.price > state.budget ? " over" : ""), cx: X(c.price), cy: Y(c.protein), r: 4 }));
+    }
+    svg.append(dots);
+
+    // Pareto 前緣（階梯線）
+    const front = paretoFront(list);
+    let d = "";
+    front.forEach((c, i) => {
+      d += i === 0 ? `M${X(c.price)},${Y(c.protein)}` : `H${X(c.price)}V${Y(c.protein)}`;
+    });
+    svg.append(sv("path", { class: "front", d }));
+
+    // 被選的組合畫在最上層：系列色＋2px 表面色外環
+    for (const c of picked) {
+      svg.append(sv("circle", { class: "dot hl", cx: X(c.price), cy: Y(c.protein), r: 6,
+        style: `fill: var(${SLOTS[slotOf(c.key)]})` }));
+    }
+    const ring = sv("circle", { class: "hover-ring", r: 9, visibility: "hidden" });
+    svg.append(ring);
+
+    // 滑鼠：找最近的點（24px 內），不必剛好點中 8px 的圓點
+    const pts = list.map(c => ({ c, x: X(c.price), y: Y(c.protein) }));
+    function nearest(evt) {
+      const r = svg.getBoundingClientRect();
+      const sx = (evt.clientX - r.left) * W / r.width, sy = (evt.clientY - r.top) * H / r.height;
+      let best = null, bd = Infinity;
+      for (const p of pts) {
+        const dd = (p.x - sx) ** 2 + (p.y - sy) ** 2;
+        if (dd < bd) { bd = dd; best = p; }
+      }
+      const limit = 24 * W / r.width;
+      return bd <= limit * limit ? { p: best, r } : null;
+    }
+    svg.addEventListener("pointermove", evt => {
+      const hit = nearest(evt);
+      if (!hit) { tip.hidden = true; ring.setAttribute("visibility", "hidden"); svg.style.cursor = ""; return; }
+      const { p, r } = hit;
+      ring.setAttribute("cx", p.x); ring.setAttribute("cy", p.y); ring.setAttribute("visibility", "visible");
+      svg.style.cursor = "pointer";
+      tip.replaceChildren(
+        el("div", { class: "tv", text: `${fmt(p.c.protein, 1)} g 蛋白質` }),
+        el("div", { text: `${yuan(p.c.price)}・${fmt(p.c.kcal)} kcal・每 100 元 ${fmt(p.c.ppd, 1)} g` }),
+        el("div", { class: "tl", text: `${p.c.store}｜${p.c.label}` }),
+        el("div", { class: "tl", text: slotOf(p.c.key) != null ? "點一下移除比較" : "點一下加入比較" }));
+      tip.hidden = false;
+      const bx = box.getBoundingClientRect();
+      const px = p.x * r.width / W + (r.left - bx.left), py = p.y * r.height / H + (r.top - bx.top);
+      const tw = tip.offsetWidth, th = tip.offsetHeight;
+      tip.style.left = Math.min(Math.max(0, px + 12), bx.width - tw) + "px";
+      tip.style.top = Math.max(0, py - th - 12) + "px";
+    });
+    svg.addEventListener("pointerleave", () => { tip.hidden = true; ring.setAttribute("visibility", "hidden"); });
+    svg.addEventListener("click", evt => { const hit = nearest(evt); if (hit) togglePick(hit.p.c.key); });
+    renderScatterLegend(true);
+  }
+  function renderScatterLegend(hasData) {
+    const lg = $("#scatter-legend");
+    lg.replaceChildren();
+    if (!hasData) return;
+    lg.append(
+      el("span", { class: "key" }, el("span", { class: "swatch-dot", style: "background: var(--dot)" }), "組合（淡色 = 超過預算）"),
+      el("span", { class: "key" }, el("span", { class: "swatch-line" }), "Pareto 前緣"),
+      el("span", { class: "key" }, el("span", { class: "swatch-dash" }), "預算"));
+    for (const p of state.picks) {
+      const c = COMBO_BY_KEY.get(p.key);
+      lg.append(el("span", { class: "key" },
+        el("span", { class: "swatch-dot", style: `background: var(${SLOTS[p.slot]})` }), `${c.store}｜${c.label}`));
+    }
+  }
+
+  // ---------------------------------------------------------------- 並排比較
+  const METRICS = [
+    { key: "price", label: "價格", unit: "元", d: 0 },
+    { key: "kcal", label: "熱量", unit: "kcal", d: 0 },
+    { key: "protein", label: "蛋白質", unit: "g", d: 1 },
+    { key: "ppd", label: "每 100 元蛋白質", unit: "g", d: 1 },
+    { key: "fat", label: "脂質", unit: "g", d: 1 },
+    { key: "carb", label: "碳水化合物", unit: "g", d: 1 },
+  ];
+  function barPath(x0, y, w, h, r) {
+    // 起點（基線）方角，資料端 4px 圓角
+    r = Math.min(r, w, h / 2);
+    if (w <= 0) return "";
+    return `M${x0},${y}H${x0 + w - r}Q${x0 + w},${y} ${x0 + w},${y + r}V${y + h - r}Q${x0 + w},${y + h} ${x0 + w - r},${y + h}H${x0}Z`;
+  }
+  function renderCompare() {
+    const picks = state.picks.map(p => ({ ...p, c: COMBO_BY_KEY.get(p.key) }));
+    const legend = $("#cmp-legend"), mult = $("#multiples"), tw = $("#cmp-table-wrap");
+    legend.replaceChildren(); mult.replaceChildren(); tw.replaceChildren();
+    $("#cmp-sub").textContent = picks.length
+      ? `已選 ${picks.length} / ${MAX_PICK} 個組合。每張小圖各自的尺度不同，只比較同一項數值。`
+      : "從排名表或圖上勾選組合，最多 3 個。";
+    if (!picks.length) return;
+
+    for (const p of picks) {
+      legend.append(el("span", { class: "cmp-chip" },
+        el("span", { class: "swatch-dot", style: `background: var(${SLOTS[p.slot]})` }),
+        `${p.c.store}｜${p.c.label}`,
+        el("button", { type: "button", "aria-label": `移除 ${p.c.label}`, text: "×", onclick: () => togglePick(p.key) })));
+    }
+
+    // 小型多圖：一個數值一張圖，各有自己的尺度（不做雙軸）
+    for (const mt of METRICS) {
+      const vals = picks.map(p => p.c[mt.key]);
+      const max = Math.max(...vals.filter(v => v != null), 0);
+      const W = 260, rowH = 26, barH = 14, labelW = 0, valW = 74;
+      const H = picks.length * rowH + 4;
+      const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
+        "aria-label": `${mt.label}：` + picks.map(p => `${p.c.label} ${fmt(p.c[mt.key], mt.d)} ${mt.unit}`).join("；") });
+      svg.append(sv("line", { x1: labelW, x2: labelW, y1: 0, y2: H, stroke: "var(--axis)", "stroke-width": 1 }));
+      picks.forEach((p, i) => {
+        const v = p.c[mt.key];
+        const y = i * rowH + (rowH - barH) / 2;
+        const w = v == null || max === 0 ? 0 : v / max * (W - labelW - valW);
+        const path = sv("path", { d: barPath(labelW, y, w, barH, 4), fill: `var(${SLOTS[p.slot]})` });
+        const title = sv("title"); title.textContent = `${p.c.label}：${fmt(v, mt.d)} ${mt.unit}`;
+        path.append(title);
+        svg.append(path);
+        const t = sv("text", { x: labelW + w + 6, y: y + barH - 2, fill: "var(--ink)" });
+        t.textContent = v == null ? "無資料" : `${fmt(v, mt.d)} ${mt.unit}`;
+        svg.append(t);
+      });
+      const box = el("div", { class: "multiple chart" }, el("h3", { text: mt.label }));
+      box.append(svg);
+      if (vals.some(v => v == null)) box.append(el("div", { class: "note", text: "有品項缺這項數值，不會當成 0" }));
+      mult.append(box);
+    }
+
+    // 表格（並排比較的表格版，也列出每個品項與來源）
+    const table = el("table");
+    table.append(el("caption", { class: "sr-only", text: "並排比較的詳細數值" }));
+    const head = el("tr", null, el("th", { scope: "col", text: "項目" }));
+    for (const p of picks) head.append(el("th", { scope: "col", class: "num" },
+      el("span", { class: "swatch-dot", style: `background: var(${SLOTS[p.slot]}); margin-right: 6px` }), p.c.store));
+    table.append(el("thead", null, head));
+    const tb = el("tbody");
+    const row = (label, fn) => {
+      const tr = el("tr", null, el("th", { scope: "row", text: label }));
+      for (const p of picks) tr.append(el("td", { class: "num", text: fn(p.c) }));
+      tb.append(tr);
+    };
+    row("組合", c => c.label);
+    for (const mt of METRICS) row(mt.label, c => c[mt.key] == null ? "無資料" : `${fmt(c[mt.key], mt.d)} ${mt.unit}`);
+    row("資料標記", c => [c.estimated && "含估算", c.delivery && "外送價", c.thirdParty && "第三方營養"].filter(Boolean).join("、") || "—");
+    table.append(tb);
+    tw.append(el("div", { class: "table-scroll", style: "max-height: none" }, table));
+
+    const det = el("details", { class: "breakdown" }, el("summary", { text: "看每個品項的數值與來源" }));
+    for (const p of picks) {
+      det.append(el("h3", { style: "font-size: 0.92rem; margin: 12px 0 4px" },
+        el("span", { class: "swatch-dot", style: `background: var(${SLOTS[p.slot]}); margin-right: 6px` }), `${p.c.store}｜${p.c.label}`));
+      const ul = el("ul", { style: "margin: 0; padding-left: 20px; font-size: 0.88rem" });
+      for (const it of p.c.parts) {
+        const li = el("li", null, `${it.item}${it.pieces > 1 ? ` × ${it.pieces} 顆` : ""}：${yuan(it.price)}、${fmt(it.kcal)} kcal、蛋白質 ${fmt(it.protein_g, 1)} g`);
+        if (it.unit_note) li.append(`（${it.unit_note}）`);
+        if (it.nutrition_url) li.append(" ", el("a", { href: it.nutrition_url, target: "_blank", rel: "noopener", text: "營養來源" }));
+        if (it.price_url) li.append(" ", el("a", { href: it.price_url, target: "_blank", rel: "noopener", text: "價格來源" }));
+        ul.append(li);
+      }
+      det.append(ul);
+    }
+    tw.append(det);
+  }
+
+  // ---------------------------------------------------------------- 單品資料
+  function buildItems() {
+    const sel = $("#item-store");
+    for (const s of STORES) sel.append(el("option", { value: s, text: s }));
+    const q = $("#item-q"), only = $("#item-usable");
+    const draw = () => {
+      const term = q.value.trim();
+      const rows = ITEMS.filter(d =>
+        (!sel.value || d.store === sel.value) &&
+        (!only.checked || d.usable) &&
+        (!term || d.item.includes(term) || d.store.includes(term)));
+      $("#item-count").textContent = `${rows.length} 個品項`;
+      const tb = $("#item-table tbody");
+      tb.replaceChildren();
+      for (const d of rows) {
+        const status = d.usable
+          ? el("span", { class: "badge ok", text: "可比較" })
+          : el("span", { class: "badge bad", text: d.reason || "不可比較" });
+        const marks = [status];
+        if (d.is_estimated) marks.push(el("span", { class: "badge est", text: "估算" }));
+        if (d.price_type === "外送平台") marks.push(el("span", { class: "badge", text: "外送價" }));
+        const src = el("td");
+        if (d.nutrition_url) src.append(el("a", { href: d.nutrition_url, target: "_blank", rel: "noopener", text: "營養" }), " ");
+        if (d.price_url) src.append(el("a", { href: d.price_url, target: "_blank", rel: "noopener", text: "價格" }));
+        if (!d.nutrition_url && !d.price_url) src.append("—");
+        // 鍋貼、水餃的價格與營養已換算成一份（例如 10 顆）
+        const priceText = d.price == null ? "無資料"
+          : d.pieces > 1 ? `${yuan(d.price)}（${d.pieces} 顆）`
+          : `${yuan(d.price)}${d.price_unit ? " / " + d.price_unit.replace("元/", "") : ""}`;
+        const sub = `${d.store}・${d.category}${d.pieces > 1 ? `・數值以 ${d.pieces} 顆計` : ""}`;
+        tb.append(el("tr", null,
+          el("td", null, el("div", { class: "combo-name", text: d.item }), el("div", { class: "store", text: sub })),
+          el("td", { class: "num", text: priceText }),
+          el("td", { class: "num", text: fmt(d.kcal) }),
+          el("td", { class: "num", text: fmt(d.protein_g, 1) }),
+          el("td", { class: "num", text: fmt(d.fat_g, 1) }),
+          el("td", { class: "num", text: fmt(d.carb_g, 1) }),
+          el("td", null, marks),
+          src));
+      }
+    };
+    for (const n of [q, sel, only]) n.addEventListener("input", draw);
+    draw();
+  }
+
+  // ---------------------------------------------------------------- 說明
+  function buildAbout() {
+    $("#ppm").textContent = DATA.pieces_per_meal;
+    $("#n-usable").textContent = usable.length;
+    document.querySelectorAll(".n-items").forEach(e => { e.textContent = ITEMS.length; });
+    document.querySelectorAll(".n-stores").forEach(e => { e.textContent = STORES.length; });
+    $("#n-resp").textContent = DATA.n_responses;
+    $("#gen-date").textContent = DATA.generated;
+    const rows = DATA.survey.filter(r => r.question === "want_info");
+    const t = el("table", null,
+      el("caption", { class: "sr-only", text: "問卷：想看到的資訊" }),
+      el("thead", null, el("tr", null,
+        el("th", { scope: "col", text: "資訊" }), el("th", { scope: "col", class: "num", text: "人數" }),
+        el("th", { scope: "col", class: "num", text: "比例" }), el("th", { scope: "col", class: "num", text: "95% 信賴區間" }))));
+    const tb = el("tbody");
+    for (const r of rows) tb.append(el("tr", null,
+      el("td", { text: r.option }), el("td", { class: "num", text: `${r.count} / ${r.n}` }),
+      el("td", { class: "num", text: `${Math.round(r.prop * 100)}%` }),
+      el("td", { class: "num", text: `${Math.round(r.ci_low * 100)}%–${Math.round(r.ci_high * 100)}%` })));
+    t.append(tb);
+    $("#survey-table").append(t);
+  }
+
+  // ---------------------------------------------------------------- 分頁
+  function buildTabs() {
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    const show = tab => {
+      for (const t of tabs) {
+        const on = t === tab;
+        t.setAttribute("aria-selected", on);
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+      }
+      if (tab.id === "tab-combo") renderScatter(current.all);
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener("click", () => show(t));
+      t.addEventListener("keydown", e => {
+        const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+        if (k) { const n = tabs[(i + k + tabs.length) % tabs.length]; n.focus(); show(n); }
+      });
+    });
+  }
+
+  buildFilters();
+  buildItems();
+  buildAbout();
+  buildTabs();
+  render();
+  let rt;
+  window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => renderScatter(current.all), 150); });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => render());
+})();
+</script>
+</body>
+</html>

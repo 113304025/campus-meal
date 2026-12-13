@@ -1,0 +1,19 @@
+﻿檔名,用途,版本,公開或受限,相對路徑或穩定連結
+index.htm,網站首頁,final-v1.0,公開,G組別/index.htm
+compare.htm,餐點比較工具,final-v1.0,公開,G組別/compare.htm
+data.js,比較工具的資料（程式產生）,final-v1.0,公開,G組別/data.js
+assets/*.png,R 產生的圖表,final-v1.0,公開,G組別/assets/
+G組別_Report.pdf,書面報告,,公開,G組別/report/
+G組別_Report.docx,書面報告原檔,,公開,G組別/report/
+G組別_Slides.pdf,簡報,,公開,G組別/slides/
+G組別_Slides.pptx,簡報原檔,,公開,G組別/slides/
+影片,成果影片 MP4,,公開（知道連結者可檢視）,（雲端硬碟連結）
+字幕與文字稿,影片字幕 .srt 與文字稿,,公開,G組別/media/
+data_dictionary.md,資料字典,final-v1.0,公開,G組別/docs/
+meeting_notes.md,會議與分工紀錄,final-v1.0,公開,G組別/docs/
+test_log.md,測試紀錄,final-v1.0,公開,G組別/docs/
+manual_checks.md,人工檢查紀錄,final-v1.0,公開,G組別/docs/
+ai_log.md,AI 使用與除錯紀錄,final-v1.0,公開,G組別/docs/
+README.md,重現說明,final-v1.0,公開,G組別/repro/
+GitHub repo,程式、資料、測試,final-v1.0（commit SHA：）,公開,（GitHub 網址）
+個人反思、組內互評,,,受限（只交老師）,教師私密收件區

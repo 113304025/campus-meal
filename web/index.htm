@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>校園餐費與營養選擇｜115-1 程式設計與統計軟體 期末專題</title>
+<meta name="claude:search" content="課程期末專題的成果首頁，介紹在一餐預算內比較校園周邊餐點價格、熱量與蛋白質的分析。頁面有專題摘要、分工表、R 產生的散布圖與預算曲線、資料來源與 AI 協作紀錄，並連到互動式比較工具。">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+  --grid: #e7e7e7; --border: rgba(11, 11, 11, 0.10); --accent: #1b64be; --accent-wash: #e8f1fc;
+  --todo-bg: #fff4d6; --todo-ink: #6b4a00;
+  font-family: system-ui, -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --border: rgba(255, 255, 255, 0.10); --accent: #6aabf1; --accent-wash: #16273d;
+    --todo-bg: #3a2e0f; --todo-ink: #f5d58a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); line-height: 1.7; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
+header .group { color: var(--ink-2); font-size: 0.9rem; margin: 0; }
+header h1 { font-size: 2rem; margin: 4px 0 8px; line-height: 1.3; }
+header .lead { font-size: 1.05rem; margin: 0 0 20px; color: var(--ink-2); }
+.cta { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; padding: 10px 18px; border-radius: 10px; font-weight: 600; }
+.cta:hover { filter: brightness(1.08); }
+@media (prefers-color-scheme: dark) { .cta { color: #0b0b0b; } }
+nav.toc { margin: 28px 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.92rem; }
+section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 22px; margin-bottom: 16px; }
+section h2 { font-size: 1.2rem; margin: 0 0 10px; }
+section h3 { font-size: 1rem; margin: 18px 0 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { color: var(--ink-2); font-weight: 600; font-size: 0.85rem; }
+#history td:first-child, #history td:nth-child(2) { white-space: nowrap; }
+.todo { background: var(--todo-bg); color: var(--todo-ink); border-radius: 4px; padding: 0 4px; }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+figure { margin: 0; }
+figure img { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border); background: #fff; }
+figcaption { font-size: 0.85rem; color: var(--ink-2); margin-top: 4px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 12px 0; }
+.kpi { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.kpi .l { font-size: 0.85rem; color: var(--ink-2); }
+.kpi .v { font-size: 1.4rem; font-weight: 600; }
+ul { padding-left: 22px; }
+li { margin: 3px 0; }
+.note { font-size: 0.88rem; color: var(--ink-2); }
+footer { color: var(--ink-2); font-size: 0.85rem; margin-top: 28px; }
+.table-scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="group">115-1 程式設計與統計軟體期末報告｜ by 吳偉綾 洪敏芮 林柏安 </p>
+    <h1>校園餐費與營養選擇</h1>
+    <p class="lead">在一餐的預算內，哪些餐點組合能用最少的錢吃到最多蛋白質？資料有誤差時，這個排名還穩不穩？</p>
+    <a class="cta" href="compare.htm">開啟餐點比較工具 →</a>
+  </header>
+
+  <nav class="toc" aria-label="本頁目錄">
+    <a href="#summary">專題摘要</a>
+    <a href="#team">成員與分工</a>
+    <a href="#demo">作品展示</a>
+    <a href="#media">報告與媒體</a>
+    <a href="#code">程式與資料</a>
+    <a href="#history">合作歷程</a>
+    <a href="#ai">AI 協作</a>
+    <a href="#cite">公開與引用</a>
+  </nav>
+
+  <!-- 1 專題摘要（約 150–250 字） -->
+  <section id="summary">
+    <h2>專題摘要</h2>
+    <p>政大學生常在校園周邊用餐，但各店的價格與營養標示分散，單位也不一致，很難在預算內比較。本專題整合 6 家店 117 個品項的公開營養標示、價格與 34 份自願匿名問卷，用 Python 統一缺值與份量單位、標出不合理數值，再用 R 列舉同店的主餐、配餐與飲品組合並以 ggplot2 繪圖，在預算限制下比較「每 100 元可得蛋白質」，並以 Pareto 前緣與蒙地卡羅模擬評估資料誤差下排名的穩定度。預算 150 元時，85 個可行組合中 CP 值最高的是八方雲集咖哩雞肉鍋貼 10 顆，而健康餐盒雖然蛋白質多，每 100 元蛋白質反而較低。結果只是選擇輔助，不代表健康或醫療效果。</p>
+    <div class="kpis">
+      <div class="kpi"><div class="l">整合品項</div><div class="v">117</div></div>
+      <div class="kpi"><div class="l">可比較品項</div><div class="v">53</div></div>
+      <div class="kpi"><div class="l">同店組合</div><div class="v">158</div></div>
+      <div class="kpi"><div class="l">問卷回覆</div><div class="v">34</div></div>
+    </div>
+  </section>
+
+  <!-- 2 成員與分工 -->
+  <section id="team">
+    <h2>成員與分工</h2>
+    <div class="table-scroll">
+    <table>
+      <thead><tr><th>成員</th><th>負責項目</th><th>對應成果</th><th>審查人</th></tr></thead>
+      <tbody>
+        <tr><td>洪敏芮</td><td>資料蒐集、價格與份量、問卷</td><td><code>data/raw/</code>、問卷、資料字典</td><td>吳偉綾</td></tr>
+        <tr><td>吳偉綾</td><td>統計方法與程式（R 主分析、Python 清理）</td><td><code>R/compare.R</code>、<code>python/clean.py</code>、圖表</td><td>林柏安</td></tr>
+        <tr><td>林柏安</td><td>AI 流程、測試、GitHub、網站</td><td><code>tests/</code>、<code>skills/</code>、本網站</td><td>洪敏芮</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">簡報與影片三人共同製作，每人講解自己負責的段落。</p>
+  </section>
+
+  <!-- 3 作品展示 -->
+  <section id="demo">
+    <h2>作品展示</h2>
+    <p><a href="compare.htm">餐點比較工具</a>：設定預算、排除不吃的食物、選擇店家，就會列出預算內的組合排名，也可以勾選最多 3 個組合並排比較。直接用瀏覽器開啟即可，不需要安裝任何東西。</p>
+    <h3>操作說明</h3>
+    <ol>
+      <li>拖動「一餐預算」滑桿，例如 150 元。</li>
+      <li>勾選「排除」條件，例如不吃牛肉。</li>
+      <li>在排名表勾選想比較的組合，或在散布圖上點選。</li>
+      <li>到下方「並排比較」看價格、熱量、蛋白質等數值，展開可看每個品項的來源。</li>
+      <li>「單品資料」分頁列出全部 117 個品項，包括無法比較的原因。</li>
+    </ol>
+    <h3>主要圖表（R 產生）</h3>
+    <div class="figs">
+      <figure>
+        <img src="assets/pareto.png" alt="價格與蛋白質散布圖。每個灰點是一個同店組合，藍色階梯線是 Pareto 前緣；預算 150 元以內，每 100 元蛋白質最高的是八方雲集咖哩雞肉鍋貼（70 元、29 g），蛋白質最多的是麥當勞雙層四盎司牛肉堡（132 元、51 g）。">
+        <figcaption>圖 1　價格與蛋白質，藍線為 Pareto 前緣（n = 158 個組合）</figcaption>
+      </figure>
+      <figure>
+        <img src="assets/budget_curve.png" alt="6 家店各一格的階梯圖，顯示預算 60 到 400 元時可達到的最高蛋白質。預算 150 元時麥當勞最高 51 g，麥味登 43 g，摩斯 35.8 g，樂坡 31 g，八方雲集 29 g，給力盒子沒有 150 元內的組合。">
+        <figcaption>圖 2　預算增加時，各店可達到的最高蛋白質（每格一家店）</figcaption>
+      </figure>
+      <figure>
+        <img src="assets/top_combos.png" alt="預算 150 元內每 100 元蛋白質最高的 10 個組合，點為資料值，橫線為蒙地卡羅模擬的 95% 區間，右側為留在前 10 名的機率；第 1 名八方雲集咖哩雞肉鍋貼 41.4 g，機率 98%。">
+        <figcaption>圖 3　預算 150 元內前 10 名組合，橫線為模擬 95% 區間（2000 次）</figcaption>
+      </figure>
+    </div>
+    <h3>測試摘要</h3>
+    <p>48 項自動化測試全部通過，涵蓋缺值、單位換算、異常值、飲食標籤、問卷信賴區間、營養與價格的合併檢查，並用 Python 獨立重算 R 的組合、排名與 Pareto 前緣。詳見 https://github.com/113304025/web.git 的 <code>tests/</code> 與 README。</p>
+    <p>測試與人工檢查紀錄：<a href="docs/test_log.md">測試紀錄</a>（自動測試、邊界情境、網頁功能）、<a href="docs/manual_checks.md">人工檢查紀錄</a>（資料回來源抽查、網頁驗收、獨立重跑）。</p>
+  </section>
+
+  <!-- 4 報告與媒體 -->
+  <section id="media">
+    <h2>報告與媒體</h2>
+    <ul>
+      <li>書面報告：<span class="todo">【尚未上傳：report/組別_Report.pdf、.docx】</span></li>
+      <li>簡報：<span class="todo">【尚未上傳：slides/組別_Slides.pdf、.pptx】</span></li>
+      <li>影片：<span class="todo">【雲端連結】</span>（5–7 分鐘）</li>
+      <li>字幕與文字稿：<span class="todo">【尚未上傳：media/】</span></li>
+    </ul>
+    <p class="note">檔案放進對應資料夾後，再把這裡改成連結，例如 &lt;a href="report/G03_Report.pdf"&gt;。</p>
+  </section>
+
+  <!-- 5 程式與資料 -->
+  <section id="code">
+    <h2>程式與資料</h2>
+    <ul>
+      <li>GitHub repo：<span class="todo">【網址】</span>　交件版本：<span class="todo">【final-v1.0 / commit SHA】</span></li>
+      <li>重跑方式：<code>bash run_all.sh</code>（Python 3.13、R 4.3.3 與 ggplot2，約 10 秒，不需網路）</li>
+      <li>資料來源與授權：各品項的營養與價格來源網址列在資料檔與比較工具的「單品資料」分頁，查詢日期 2026-12-13。</li>
+      <li>資料字典：<a href="docs/data_dictionary.md">docs/data_dictionary.md</a></li>
+      <li>重現說明：<a href="repro/README.md">repro/README.md</a></li>
+    </ul>
+    <h3>使用的資料</h3>
+    <div class="table-scroll">
+    <table>
+      <thead><tr><th>資料</th><th>來源</th><th>內容</th></tr></thead>
+      <tbody>
+        <tr><td>營養標示<br><code>nutrition.xlsx</code></td><td>各店官網、店家點餐頁、外送平台、第三方整理</td><td>熱量、蛋白質、脂質、碳水</td></tr>
+        <tr><td>價格與來源網址<br><code>prices.csv</code></td><td>店家點餐頁、外送平台、2026 年第三方價目整理</td><td>單點價格與單位</td></tr>
+        <tr><td>偏好問卷<br><code>survey.csv</code></td><td>本組自行蒐集（Google 表單，自願匿名）</td><td>預算、常吃類型、飲食限制、在意的資訊</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <!-- 6 合作歷程 -->
+  <section id="history">
+    <h2>合作歷程</h2>
+    <div class="table-scroll">
+    <table>
+      <thead><tr><th>日期</th><th>方式</th><th>討論與決議</th></tr></thead>
+      <tbody>
+        <tr><td>2026-12-12</td><td>線上</td><td>由「政大天氣與通勤」改為「校園餐費與營養選擇」，原因是公車歷史到站資料無法在期限內取得。三人分工確定。</td></tr>
+        <tr><td>2026-12-12</td><td>線上</td><td>發放偏好問卷，回收 34 份。</td></tr>
+        <tr><td>2026-12-13</td><td>線上</td><td>整合 6 家店資料；補來源、價格；決定排除數值可疑的三種水餃。</td></tr>
+        <tr><td>2026-12-14</td><td>線上</td><td><span class="todo">【內容】</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>完整會議紀錄與分工審查：<a href="docs/meeting_notes.md">docs/meeting_notes.md</a></p>
+  </section>
+
+  <!-- 7 AI 協作 -->
+  <section id="ai">
+    <h2>AI 協作</h2>
+    <ul>
+      <li>工具清單：<span class="todo">【工具名稱、版本、日期、是否付費】</span></li>
+      <li>AI skill：<code>skills/meal-data-check/SKILL.md</code>（資料合併檢查，附兩次使用紀錄）</li>
+      <li>AI 使用與除錯紀錄：<a href="docs/ai_log.md">docs/ai_log.md</a></li>
+      <li>對話紀錄（去識別化）：<span class="todo">【尚未上傳：docs/ 的 PDF 或文字檔】</span></li>
+    </ul>
+    <h3>驗證與修正案例</h3>
+    <div class="table-scroll">
+    <table>
+      <thead><tr><th>問題</th><th>如何發現</th><th>處理</th></tr></thead>
+      <tbody>
+        <tr><td>三種水餃換算後每 10 顆只有約 6g 蛋白質</td><td>合理範圍檢查（含肉品項每 100g 蛋白質應 ≥ 4g）</td><td>標為可疑、排除於比較，待回官方來源核對</td></tr>
+        <tr><td>排除牛肉時「大麥克」沒被排除</td><td>測試排除條件時檢查結果</td><td>品名沒有「牛」字，加入人工修正表並補回歸測試</td></tr>
+        <tr><td>「胡麻牛老五」被判成辣</td><td>檢查飲食標籤</td><td>「胡麻」是芝麻，修正關鍵字規則並加測試</td></tr>
+        <tr><td>預算過低時 R 程式中斷</td><td>邊界測試（預算 30 元）</td><td>改為印出說明並正常結束</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">每一項的人工決策與理由，請在報告「AI 驗證」章節說明是誰、何時、依據什麼決定。</p>
+  </section>
+
+  <!-- 8 公開與引用 -->
+  <section id="cite">
+    <h2>公開與引用</h2>
+    <ul>
+      <li>結果只是選擇輔助，不代表任何健康或醫療效果。</li>
+      <li>店家名稱僅用於指認資料來源，本專題與各店家無任何合作或代言關係。</li>
+      <li>問卷為自願匿名填答，未蒐集姓名、學號、聯絡方式或健康資料；結果不代表全校。</li>
+      <li>價格與營養數值可能已變動，以店家最新公告為準。</li>
+      <li>已知問題：117 個品項中 64 個缺價格、缺蛋白質或數值可疑，未納入比較。</li>
+      <li>更新日期：2026-12-13</li>
+    </ul>
+  </section>
+
+  <footer>國立政治大學 115-1 程式設計與統計軟體｜ by 吳偉綾 洪敏芮 林柏安  期末專題</footer>
+</div>
+</body>
+</html>
