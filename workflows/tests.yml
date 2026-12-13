@@ -1,0 +1,38 @@
+# 每次 push 或開 pull request，GitHub 會在乾淨的 Linux 機器上從原始資料重跑全部流程與測試。
+# 結果在 repo 的 Actions 分頁；commit 旁邊出現綠色勾勾 = 全部通過，紅色叉叉 = 有測試失敗。
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  rerun:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: 安裝 Python 套件
+        run: pip install -r requirements.txt
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "4.3.3"
+          use-public-rspm: true   # 從 Posit 套件庫下載編譯好的 Linux 套件，安裝較快
+
+      - name: 安裝 R 套件 ggplot2
+        run: Rscript -e 'install.packages("ggplot2")'
+
+      - name: 安裝圖表用的中文字型
+        run: sudo apt-get update && sudo apt-get install -y fonts-wqy-zenhei
+
+      - name: 從原始資料重跑（清理 → R 比較 → 網頁資料 → 測試）
+        run: bash run_all.sh
+
+      - name: 列出重跑後有變動的檔案（只供參考，時間戳記與圖片每次都會變）
+        run: git status --short
